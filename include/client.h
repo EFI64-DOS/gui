@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-or-later
 #pragma once
 #include "display.h"
 enum { CHECK_CLOSE=16, ESCAPE, COMMAND, DESKTOP_COMMAND, CHILD_EXIT, START_CLIENT, REFRESH_FILES };

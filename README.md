@@ -41,7 +41,7 @@ If the pack is absent the GUI uses its built-in icons. The Start button
 and `.start` folder always use the built-in blue X, rendered at 16×16 or
 scaled to 32×32 by nearest-neighbor sampling.
 
-Original EFI64-DOS code is [GPL-2.0-only](LICENSE). The optional artwork is
+Original EFI64-DOS code is [GPL-2.0-only OR GPL-3.0-or-later](LICENSE). The optional artwork is
 credited to Grassmunk, AdrianoML, EMH-Mark-I and Chicago95 contributors.
 The [upstream license notice](https://github.com/grassmunk/Chicago95/blob/5da19b8b1e2a886ebf6628403023d5fac3acc3ee/README.md#code-and-license)
 lists GPL-3.0+/MIT. The terms for each standard icon remain unconfirmed.
