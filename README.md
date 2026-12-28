@@ -51,7 +51,7 @@ Review the artwork before publishing a themed image.
 
 Click **Start** or press F10. Use the mouse or Up, Down and Enter to choose
 an item. Escape closes the menu. On shorter displays use the arrow controls
-on the right to scroll. **Exit to shell** returns to BusyBox.
+on the right to scroll. **Exit to shell** returns to Bash.
 
 The kernel identifies the current user by UID. New accounts get private
 homes under `/home` with mode 0700. On login, legacy accounts with home
@@ -101,7 +101,7 @@ Enter to confirm or Esc to cancel.
 
 ## Windowed terminals
 
-Press **Ctrl-T** or choose **Start → Terminal** for another BusyBox shell.
+Press **Ctrl-T** or choose **Start → Terminal** for another Bash shell.
 Each shell has a separate working directory, input queue, command history,
 foreground process group and ANSI console. Try running `top` in one window
 and `ps` in another. Alt-Tab changes focus. Tab and Esc go to the focused
