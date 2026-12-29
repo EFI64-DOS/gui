@@ -205,6 +205,16 @@ packed 0x00RRGGBB pixels.
 
 ## Display and input
 
+Explorer and graphical Setup share five 32×32 outlined pointers from
+[Kenney Cursor Pack 1.1](cursor-pack/License.txt) (CC0). The pointing hand
+marks clickable controls. The open and closed hands indicate draggable
+surfaces and active drags. A diagonal arrow marks a window resize grip.
+
+The build runs [tools/cursors.py](tools/cursors.py) with Python 3 and Pillow.
+It reads the selected PNGs under `cursor-pack/PNG/Outline/Default` and embeds
+their grayscale pixels and click hotspots. The desktop and installer need
+no external cursor files at runtime.
+
 The desktop reuses the current terminal's mapped framebuffer. Window state
 contains no pixel surfaces. Rectangles use half-open bounds. For each damaged
 area the renderer intersects it with the window, subtracts higher windows,

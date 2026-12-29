@@ -36,3 +36,19 @@ if(GUI_CHICAGO95)
     set_property(TARGET gui-icons PROPERTY PACK_FILE "${pack}")
     add_dependencies(GUI.EXE gui-icons)
 endif()
+
+# Setup uses the same pointer artwork even when desktop apps are omitted.
+set(cursor_sources pointer_b hand_small_point hand_small_open hand_small_closed resize_a_diagonal_mirror)
+list(TRANSFORM cursor_sources PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/cursor-pack/PNG/Outline/Default/")
+list(TRANSFORM cursor_sources APPEND ".png")
+set(cursor_header "${CMAKE_CURRENT_BINARY_DIR}/gui_cursors.h")
+add_custom_command(OUTPUT "${cursor_header}"
+    COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/tools/cursors.py" "${cursor_header}"
+    DEPENDS tools/cursors.py ${cursor_sources} VERBATIM)
+add_custom_target(gui-cursors DEPENDS "${cursor_header}")
+foreach(consumer EXPLORER.EXE KERNEL.EXE)
+    if(TARGET ${consumer})
+        add_dependencies(${consumer} gui-cursors)
+        target_include_directories(${consumer} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+    endif()
+endforeach()

@@ -38,3 +38,18 @@ __pycache__/
 *.zip
 *.7z
 /upstream/
+
+# Keep the full local Kenney download, publish the five desktop assets.
+/cursor-pack/*
+!/cursor-pack/License.txt
+!/cursor-pack/PNG/
+/cursor-pack/PNG/*
+!/cursor-pack/PNG/Outline/
+/cursor-pack/PNG/Outline/*
+!/cursor-pack/PNG/Outline/Default/
+/cursor-pack/PNG/Outline/Default/*
+!/cursor-pack/PNG/Outline/Default/pointer_b.png
+!/cursor-pack/PNG/Outline/Default/hand_small_point.png
+!/cursor-pack/PNG/Outline/Default/hand_small_open.png
+!/cursor-pack/PNG/Outline/Default/hand_small_closed.png
+!/cursor-pack/PNG/Outline/Default/resize_a_diagonal_mirror.png

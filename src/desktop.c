@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-or-later
 #include "client.h"
+#include "gui_cursors.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -639,10 +640,44 @@ static void paintLayer(int z,Rect area) {
         GuiFillRect(w,(Rect){w->bounds.w-8-3*j,w->bounds.h-8-3*(i-j),2,2},SHADOW);
 }
 
-static Rect cursor(void) { return (Rect){mx,my,13,19}; }
+static const Pointer *pointer=&pointerArrow;
+
+static const Pointer *pointerAtMouse(void) {
+    if (capture) return resizing ? &pointerResize : &pointerDrag;
+    if (inside(startButton(),mx,my)) return &pointerLink;
+    if (opened) return menuHit()>=0 ? &pointerLink : &pointerArrow;
+    if (my>=screen.h-BAR) {
+        for (int i=0;i<registered;i++)
+            if (windows[i].open && inside(task(i),mx,my)) return &pointerLink;
+        return &pointerArrow;
+    }
+    for (int i=count-1;i>=0;i--) {
+        Window *w=order[i];
+        Rect b=w->bounds;
+        if (!inside(b,mx,my)) continue;
+        int x=mx-b.x,y=my-b.y;
+        if (!w->maximized && x>=b.w-15 && y>=b.h-15) return &pointerResize;
+        Rect button=closeBox(w);
+        for (int j=0;j<3;j++,button.x-=19)
+            if (inside(button,x,y)) return &pointerLink;
+        if (!w->maximized && inside(title(w),x,y)) return &pointerGrab;
+        break;
+    }
+    return &pointerArrow;
+}
+
+static Rect cursor(void) {
+    return (Rect){mx-pointer->hotX,my-pointer->hotY,POINTER_SIZE,POINTER_SIZE};
+}
+
 static void flush(void) {
-    static const char *const arrow[]={"#","##","#.#","#..#","#...#","#....#","#.....#","#......#",
-        "#.......#","#........#","#.........#","#..........#","#......######","#...#..#","#..#.#..#","#.#  #..#","##    #..#","#     #..#","       ##"};
+    const Pointer *next=pointerAtMouse();
+    if (pointer!=next) {
+        dirty(cursor());
+        pointer=next;
+        dirty(cursor());
+    }
+    Rect bounds=cursor();
     int n=pending;
     pending=0;
     Rect frame[MAX_DAMAGE];
@@ -651,14 +686,12 @@ static void flush(void) {
         Rect r=frame[i],clip;
         for (int z=-1;z<count;z++) paintLayer(z,r);
         if (opened) paintMenu(r);
-        if (RectIntersect(r,cursor(),&clip))
-            for (int y=clip.y;y<clip.y+clip.h;y++) {
-                const char *line=arrow[y-my];
-                for (int x=clip.x;x<clip.x+clip.w && x-mx<(int)strlen(line);x++) {
-                    if (line[x-mx]=='#') fb_pixel(x,y,BLACK);
-                    else if (line[x-mx]=='.') fb_pixel(x,y,WHITE);
+        if (RectIntersect(r,bounds,&clip))
+            for (int y=clip.y;y<clip.y+clip.h;y++)
+                for (int x=clip.x;x<clip.x+clip.w;x++) {
+                    unsigned shade=pointer->pixels[y-bounds.y][x-bounds.x];
+                    if (shade) fb_pixel(x,y,pointerColor(shade));
                 }
-            }
         OsDamage d={r.x,r.y,r.w,r.h};
         if (!transfer(outputFd,&d,sizeof d,1)) running=0;
     }
