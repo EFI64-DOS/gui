@@ -7,6 +7,7 @@
 #include <time.h>
 #include <unistd.h>
 #include <sys/wait.h>
+#include <sys/stat.h>
 #include <errno.h>
 #include <fcntl.h>
 
@@ -420,6 +421,11 @@ static int launchArgs(char **args) {
 }
 int Launch(int kind,const char *path) {
     if (FolderMode()) return FolderLaunch(kind,path);
+    struct stat st;
+    if (kind==PREFERENCES && stat("/bin/PREFS.EXE",&st) && errno==ENOENT) {
+        report("Missing PREFS.EXE. Add Preferences from the installer ISO.");
+        return -1;
+    }
     int existing=findKind(kind);
     if ((kind==MONITOR || kind==PREFERENCES) && existing>=0) { ShowApplet(existing); return existing; }
     char *shell[]={"sh",NULL};
