@@ -92,6 +92,16 @@ int FileIcon(const char *path,int directory) {
 }
 
 void Icon(Window *w,int id,int x,int y,int scale) {
+    if (id==PREFERENCES) {
+        for (int i=0;i<3;i++) {
+            int ty=y+(3+5*i)*scale, tx=x+(i==1?9:i==2?5:2)*scale;
+            GuiFillRect(w,(Rect){x,ty,16*scale,2*scale},BLACK);
+            GuiFillRect(w,(Rect){x,ty,15*scale,scale},WHITE);
+            Bevel(w,(Rect){tx,ty-2*scale,5*scale,5*scale},1);
+            GuiFillRect(w,(Rect){tx+scale,ty-scale,3*scale,3*scale},NAVY);
+        }
+        return;
+    }
     if (id<0 || id>=ICON_COUNT || scale<1 || scale>2) return;
     if (id==START || !loaded) { builtIn(w,id,x,y,scale); return; }
     int size=16*scale;

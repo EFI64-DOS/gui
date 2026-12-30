@@ -21,7 +21,7 @@ typedef struct Window Window;
 enum Message { WM_PAINT, WM_CLICK, WM_KEY, WM_TIMER, WM_SIZE, WM_CLOSE };
 typedef void (*Client)(Window *,enum Message,int,int);
 struct Window {
-    int id,open,minimized,maximized,kind,pid,tty,owner;
+    int id,open,minimized,maximized,kind,pid,tty,owner,raster;
     Rect restore;
     char title[40];
     Rect bounds;
@@ -32,6 +32,9 @@ enum { BLACK=0, WHITE=0xffffff, FACE=0xc0c0c0, SHADOW=0x808080, NAVY=0x000080,
        INK=0x182138, TEAL=0x008080, BLUE=0x0000bb };
 // Order matches the 16/32 px pairs in tools/icons.sha256.
 enum { FILES, NOTES, MONITOR, FOLDER, DOCUMENTS, DESKTOP, DOCUMENT, PROGRAM, START, LOGOUT, ICON_COUNT };
+enum { PREFERENCES=ICON_COUNT };
+int PreferencesTick(Window *w);
+void Preferences(Window *,enum Message,int,int);
 void LoadIcons(void);
 int FileIcon(const char *name,int directory);
 void ExplorerTitle(Window *w);
@@ -82,6 +85,7 @@ void ExplorerCommand(enum FileCommand command);
 enum { TERMINAL=PROGRAM };
 int Launch(int kind,const char *path);
 int InClient(void);
+void TerminalPointer(Window *,int,int,unsigned);
 void Terminal(Window *w,enum Message msg,int a,int b);
 int StartTerminal(Window *w,char **args);
 void PollTerminal(Window *w);

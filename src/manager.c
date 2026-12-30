@@ -82,7 +82,7 @@ static void sample(void) {
             Window *v=WindowById(k);
             if (v->open && v->pid==p->pid && v->kind!=TERMINAL)
                 snprintf(p->name,sizeof p->name,"%s",v->kind==MONITOR?"Task Manager":
-                         v->kind==FILES?"Explorer":"Notes");
+                         v->kind==PREFERENCES?"Preferences":v->kind==FILES?"Explorer":"Notes");
         }
         handles+=p->handles;
         usage[i]=0;

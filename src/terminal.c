@@ -33,6 +33,7 @@ int StartTerminal(Window *w,char **args) {
     close(ready[0]);
     if (!ok) return -1;
     w->pid=pid;
+    w->raster=0;
     memset(screens+w->id,0,sizeof *screens);
     memset(frames+w->id,0,sizeof *frames);
     snprintf(w->title,sizeof w->title,"Terminal %d - %.18s",w->tty,args[0]);
@@ -50,6 +51,7 @@ void PollTerminal(Window *w) {
     if (w->pid && request(WT_RECEIVE,w->pid,&launch)==1) {
         if (!strcmp(launch.program,"explorer")) Launch(FILES,*launch.path?launch.path:home);
         if (!strcmp(launch.program,"notes")) Launch(NOTES,launch.path);
+        if (!strcmp(launch.program,"prefs")) Launch(PREFERENCES,NULL);
         if (!strcmp(launch.program,"taskmgr")) Launch(MONITOR,NULL);
     }
     if (w->pid && request(WT_FRAME,w->pid,frame)>0)
@@ -61,7 +63,36 @@ void PollTerminal(Window *w) {
 
 // Treat all words as untrusted. Limit geometry before adding screen offsets
 // and cap aggregate line work even for malformed clients.
+// One shared strip for all clients. Fetch only damaged visible pixels.
+static void drawPixels(Window *w,const OsWindowFrame *f) {
+    static uint32_t strip[16384];
+    Rect area={w->bounds.x+4,w->bounds.y+28,
+               min(w->bounds.w-8,(int)f->width),min(w->bounds.h-32,(int)f->height)};
+    for (int i=0;i<w->visible_rects.n;i++) {
+        Rect r;
+        if (!RectIntersect(w->visible_rects.r[i],area,&r)) continue;
+        for (int y=r.y;y<r.y+r.h;) {
+            int h=min(r.y+r.h-y,16384/r.w);
+            OsPixelRegion part={(uintptr_t)strip,f->version,r.x-area.x,y-area.y,r.w,h};
+            if (request(WT_REGION,w->pid,&part)) return;
+            fb_blit(r.x,y,r.w,h,strip);
+            y+=h;
+        }
+    }
+}
+
+void TerminalPointer(Window *w,int x,int y,unsigned buttons) {
+    OsWindowEvent e={OS_POINTER,clamp(x,0,4095)|(clamp(y,0,4095)<<16),buttons};
+    request(WT_SEND,w->pid,&e);
+}
+
 static void drawFrame(Window *w,const OsWindowFrame *frame) {
+    if (w->raster) {
+        if (w->bounds.w-8>(int)frame->width || w->bounds.h-32>(int)frame->height)
+            GuiFillRect(w,(Rect){4,28,w->bounds.w-8,w->bounds.h-32},BLACK);
+        drawPixels(w,frame);
+        return;
+    }
     GuiFillRect(w,(Rect){4,28,w->bounds.w-8,w->bounds.h-32},WHITE);
     unsigned budget=65536;
     for (unsigned i=0;i+6<=frame->count;) {
@@ -91,7 +122,7 @@ void Terminal(Window *w,enum Message msg,int a,int b) {
     if (w->owner && w->pid) {
         OsWindowEvent e={0,a,b};
         if (msg==WM_PAINT) drawFrame(w,frames+w->id);
-        if (msg==WM_CLICK) e=(OsWindowEvent){OS_CLICK,a-4,b-28};
+        if (msg==WM_CLICK && !w->raster) e=(OsWindowEvent){OS_CLICK,a-4,b-28};
         if (msg==WM_KEY) e.type=OS_KEY;
         if (msg==WM_CLOSE) e.type=OS_WINDOW_CLOSE;
         if (msg==WM_SIZE) e=(OsWindowEvent){OS_RESIZE,a-8,b-32};

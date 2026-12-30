@@ -61,7 +61,7 @@ int main(int argc,char **argv) {
 #endif
     if (argc<=2) {
         OsWindowLaunch launch={0};
-        strcpy(launch.program,CLIENT_KIND==FILES?"explorer":CLIENT_KIND==NOTES?"notes":"taskmgr");
+        strcpy(launch.program,CLIENT_KIND==PREFERENCES?"prefs":CLIENT_KIND==FILES?"explorer":CLIENT_KIND==NOTES?"notes":"taskmgr");
         if (argc==2) {
             char dir[256];
             if (efi64dos_syscall(SYS_GETCWD,0,(uintptr_t)dir,sizeof dir)<0) return 1;
@@ -80,7 +80,7 @@ int main(int argc,char **argv) {
     ProfileInit();
     Window *w=windows+id;
     w->id=id; w->open=1; w->kind=CLIENT_KIND;
-    strcpy(w->title,CLIENT_KIND==MONITOR?"Task Manager":CLIENT_KIND==NOTES?"Notes":"Explorer");
+    strcpy(w->title,CLIENT_KIND==PREFERENCES?"Preferences":CLIENT_KIND==MONITOR?"Task Manager":CLIENT_KIND==NOTES?"Notes":"Explorer");
     for (;;) {
         Event e;
         if (!transfer(input,&e,sizeof e,0)) break;
@@ -116,7 +116,9 @@ int main(int argc,char **argv) {
 #elif defined(NOTE_CLIENT)
         if (e.event==START_CLIENT && *e.path) OpenNote(e.path);
         if (e.event==CHECK_CLOSE) { reply.handled=NotesDirty(); reply.dirty=1; }
-#else
+#elif defined(PREF_CLIENT)
+        if (e.event==WM_TIMER) reply.handled=PreferencesTick(w);
+#elif defined(TASK_CLIENT)
         if (e.event==ESCAPE) reply.handled=TaskCancel();
         if (e.event==CHILD_EXIT) TaskExited(e.a,e.b);
         if (e.event==START_CLIENT) TaskManager(w,WM_TIMER,0,0);

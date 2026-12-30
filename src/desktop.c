@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-or-later
 #include "client.h"
+#include "preferences.h"
 #include "gui_cursors.h"
 #include <stdio.h>
 #include <string.h>
@@ -15,6 +16,7 @@ static Window *order[MAX_WINDOWS], *capture;
 static int count, registered, resizing, anchorX, anchorY, running=1;
 static Rect screen, damage[MAX_DAMAGE];
 static int pending, mx, my, buttons;
+static Appearance appearance;
 static char clockText[10],notice[80];
 static int noticeTicks;
 static int inputFd,outputFd;
@@ -143,6 +145,11 @@ void TerminalFrame(Window *w,const OsWindowFrame *frame) {
         r.x=min(r.x,screen.w-r.w);
         r.y=min(r.y,screen.h-BAR-r.h);
         move(w,r);
+    }
+    w->raster=frame->owner && frame->count==1 && frame->words[0]==OS_PIXELS;
+    if (w->raster && w->owner==(int)frame->owner && !strcmp(w->title,frame->title)) {
+        InvalidateRect(w->id,(Rect){4,28,w->bounds.w-8,w->bounds.h-32});
+        return;
     }
     w->owner=frame->owner;
     if (w->owner) snprintf(w->title,sizeof w->title,"%s",frame->title[0]?frame->title:"Java");
@@ -293,6 +300,7 @@ static int connectClient(Window *w) {
     if (!pid) {
         close(in[1]); close(out[0]);
         const char *app=w->kind==FILES ? "/bin/EXPLORER.EXE" :
+            w->kind==PREFERENCES ? "/bin/PREFS.EXE" :
             w->kind==NOTES ? "/bin/NOTES.EXE" : "/bin/TASKMGR.EXE";
         startPeer(app,in[0],out[1],w->id);
     }
@@ -346,7 +354,10 @@ static int deliver(Window *w,int msg,int a,int b,const char *path) {
     }
     strcpy(clipboard,r.clipboard);
     cut=r.cut;
-    if (r.refresh) RefreshDesktop();
+    if (r.refresh) {
+        if (w->kind==PREFERENCES) appearance=readAppearance();
+        RefreshDesktop();
+    }
     if (r.dirty) InvalidateRect(id,(Rect){4,28,w->bounds.w-8,w->bounds.h-32});
     switch (r.action) {
     case SWITCH: ShowApplet(r.arg); break;
@@ -366,7 +377,9 @@ static int deliver(Window *w,int msg,int a,int b,const char *path) {
 }
 
 static void remote(Window *w,enum Message msg,int a,int b) {
-    if (msg!=WM_TIMER || w->kind==MONITOR) deliver(w,msg,a,b,NULL);
+    if (msg==WM_TIMER && w->kind==PREFERENCES) {
+        if (deliver(w,msg,a,b,NULL)) InvalidateRect(w->id,(Rect){22,183,433,28});
+    } else if (msg!=WM_TIMER || w->kind==MONITOR) deliver(w,msg,a,b,NULL);
 }
 
 static int create(int kind,const char *path,char **args) {
@@ -376,10 +389,10 @@ static int create(int kind,const char *path,char **args) {
     if (id==registered) registered++;
     Window *w=windows+id;
     *w=(Window){.id=id,.kind=kind,.handle=kind==TERMINAL ? Terminal : remote};
-    const char *label=kind==NOTES?"Notes":kind==FILES?"Explorer":kind==MONITOR?"Task Manager":"Terminal";
+    const char *label=kind==PREFERENCES?"Preferences":kind==NOTES?"Notes":kind==FILES?"Explorer":kind==MONITOR?"Task Manager":"Terminal";
     snprintf(w->title,sizeof w->title,"%s",label);
-    int width=kind==NOTES ? 412 : kind==FILES ? 608 : kind==TERMINAL ? 648 : 704;
-    int height=kind==NOTES ? 234 : kind==FILES ? 390 : kind==TERMINAL ? 432 : 476;
+    int width=kind==PREFERENCES ? 480 : kind==NOTES ? 412 : kind==FILES ? 608 : kind==TERMINAL ? 648 : 704;
+    int height=kind==PREFERENCES ? 460 : kind==NOTES ? 234 : kind==FILES ? 390 : kind==TERMINAL ? 432 : 476;
     width=min(width,screen.w); height=min(height,screen.h-BAR);
     int sx=screen.w-width,sy=screen.h-BAR-height;
     int x=kind==MONITOR ? sx/2 : min(screen.w/8,sx);
@@ -408,7 +421,7 @@ static int launchArgs(char **args) {
 int Launch(int kind,const char *path) {
     if (FolderMode()) return FolderLaunch(kind,path);
     int existing=findKind(kind);
-    if (kind==MONITOR && existing>=0) { ShowApplet(existing); return existing; }
+    if ((kind==MONITOR || kind==PREFERENCES) && existing>=0) { ShowApplet(existing); return existing; }
     char *shell[]={"sh",NULL};
     return create(kind,path,shell);
 }
@@ -553,7 +566,7 @@ static int menuHit(void) {
 
 static void wallpaper(void) {
     Window *w=&desktop;
-    GuiFillRect(w,screen,TEAL);
+    GuiFillRect(w,screen,backgrounds[appearance.color]);
     for (int i=0;i<iconCount;i++) {
         Rect r=tile(i);
         char label[14];
@@ -586,7 +599,7 @@ static void wallpaper(void) {
         if (focus()==windows+i) GuiFillRect(w,(Rect){r.x+2,r.y+20,r.w-4,2},NAVY);
     }
     Bevel(w,(Rect){screen.w-75,screen.h-27,70,23},0);
-    GuiDrawText(w,screen.w-60,screen.h-24,clockText,BLACK);
+    GuiDrawText(w,screen.w-(appearance.hour12?71:60),screen.h-24,clockText,BLACK);
     if (noticeTicks) {
         GuiFillRect(w,(Rect){78,screen.h-27,screen.w-158,23},0xffffcc);
         GuiDrawText(w,84,screen.h-24,notice,BLACK);
@@ -773,13 +786,20 @@ static int mouse(OsMouse m,int available) {
     if (capture) {
         Rect r=capture->bounds;
         if (resizing) {
-            r.w=clamp(mx-anchorX,capture->kind==MONITOR?480:284,screen.w-r.x);
-            r.h=clamp(my-anchorY,capture->kind==MONITOR?288:210,screen.h-BAR-r.y);
+            r.w=clamp(mx-anchorX,capture->kind==PREFERENCES?480:capture->kind==MONITOR?480:284,screen.w-r.x);
+            r.h=clamp(my-anchorY,capture->kind==PREFERENCES?460:capture->kind==MONITOR?288:210,screen.h-BAR-r.y);
         } else {
             r.x=clamp(mx-anchorX,0,screen.w-r.w);
             r.y=clamp(my-anchorY,0,screen.h-BAR-r.h);
         }
         move(capture,r);
+    }
+    Window *target=focus();
+    if (!capture && !opened && target && target->raster && target->owner) {
+        Rect b=target->bounds;
+        int x=mx-b.x-4,y=my-b.y-28;
+        if ((x>=0 && y>=0 && x<b.w-8 && y<b.h-32) || (buttons & ~m.buttons))
+            TerminalPointer(target,x,y,m.buttons);
     }
     if (!(m.buttons&1)) capture=NULL;
     buttons=m.buttons;
@@ -802,6 +822,11 @@ static void key(KbdEvent e) {
         int bit=e.key==KBD_LSHIFT ? 1 : 2;
         shift=e.pressed ? shift|bit : shift&~bit;
     }
+    if (!opened && focus() && focus()->raster && focus()->owner) {
+        Terminal(focus(),WM_KEY,e.key,e.pressed);
+        return;
+    }
+    if (e.pressed && !opened && ctrl && e.key==',') { Launch(PREFERENCES,NULL); return; }
     if (e.pressed && !opened && ctrl && (e.key=='t' || e.key=='n')) {
         Launch(e.key=='t'?TERMINAL:FILES,home);
         return;
@@ -841,6 +866,10 @@ static void key(KbdEvent e) {
                 return;
             }
         }
+        if (focus() && focus()->kind==PREFERENCES && (e.key==KBD_ESCAPE || e.key==KBD_TAB)) {
+            remote(focus(),WM_KEY,e.key,1);
+            return;
+        }
         if (e.key==KBD_ESCAPE && focus() && focus()->kind==FILES && deliver(focus(),ESCAPE,0,0,NULL)) return;
         if (e.key==KBD_ESCAPE && focus() && focus()->kind==MONITOR) {
             if (!deliver(focus(),ESCAPE,0,0,NULL)) closeTop();
@@ -867,6 +896,7 @@ int ExplorerDesktop(int argc,char **argv) {
     mx=screen.w/2; my=screen.h/2;
     LoadIcons();
     ProfileInit();
+    appearance=readAppearance();
     Launch(FILES,home);
     dirty(screen);
     time_t previous=-1;
@@ -901,7 +931,11 @@ int ExplorerDesktop(int argc,char **argv) {
             for (int i=0;i<count;i++) order[i]->handle(order[i],WM_TIMER,0,0);
             clock_gettime(CLOCK_REALTIME,&now);
             char text[10];
-            snprintf(text,sizeof text,"%02d:%02d",(int)(now.tv_sec/3600%24),(int)(now.tv_sec/60%60));
+            struct tm local;
+            if (!localtime_r(&now.tv_sec,&local)) continue;
+            int h=local.tm_hour,m=local.tm_min;
+            if (appearance.hour12) snprintf(text,sizeof text,"%d:%02d %s",h%12?h%12:12,m,h>=12?"PM":"AM");
+            else snprintf(text,sizeof text,"%02d:%02d",h,m);
             if (strcmp(text,clockText)) {
                 strcpy(clockText,text);
                 dirty((Rect){screen.w-75,screen.h-27,70,23});

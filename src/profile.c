@@ -13,7 +13,8 @@ static int persistent;
 static const Shortcut defaults[]={
     {"Explorer","/",FILES},{"Documents","@documents",DOCUMENTS},
     {"Desktop","@desktop",DESKTOP},{"Notes","@notes",NOTES},
-    {"Task Manager","@monitor",MONITOR},{"Terminal","@terminal",TERMINAL}
+    {"Task Manager","@monitor",MONITOR},{"Terminal","@terminal",TERMINAL},
+    {"Preferences","@preferences",PREFERENCES}
 };
 
 static int folder(const char *path) {
@@ -61,6 +62,7 @@ static int readItems(Shortcut *out,int limit,const char *dir) {
             if (!strcmp(s->label,"Monitor")) strcpy(s->label,"Task Manager");
         }
         else if (!strcmp(s->target,"@terminal")) s->icon=TERMINAL;
+        else if (!strcmp(s->target,"@preferences")) s->icon=PREFERENCES;
         else if (!strcmp(s->target,"@notes")) s->icon=NOTES;
         else if (!strcmp(s->target,"@desktop")) s->icon=DESKTOP;
         else if (!strcmp(s->target,"@documents")) s->icon=DOCUMENTS;
@@ -78,9 +80,11 @@ void ReloadLinks(void) {
     if (persistent) {
         iconCount+=readItems(icons+2,LINKS-2,desktopPath);
         shortcutCount=readItems(shortcuts,LINKS,startPath);
-        int found=0;
-        for (int i=0;i<shortcutCount;i++) found|=!strcmp(shortcuts[i].target,"@terminal");
-        if (!found && shortcutCount<LINKS) shortcuts[shortcutCount++]=defaults[5];
+        for (int j=5;j<=6;j++) {
+            int found=0;
+            for (int i=0;i<shortcutCount;i++) found|=!strcmp(shortcuts[i].target,defaults[j].target);
+            if (!found && shortcutCount<LINKS) shortcuts[shortcutCount++]=defaults[j];
+        }
     } else {
         memcpy(shortcuts,defaults,sizeof defaults);
         shortcutCount=sizeof defaults/sizeof *defaults;
@@ -121,6 +125,7 @@ void OpenItem(const char *path) {
         if (!readLink(path,target)) { FileStatus("Invalid shortcut"); return; }
         path=target;
     }
+    if (!strcmp(path,"@preferences")) { Launch(PREFERENCES,NULL); return; }
     if (!strcmp(path,"@notes")) { Launch(NOTES,NULL); return; }
     if (!strcmp(path,"@monitor")) { Launch(MONITOR,NULL); return; }
     if (!strcmp(path,"@terminal")) { Launch(TERMINAL,NULL); return; }

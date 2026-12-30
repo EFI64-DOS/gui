@@ -24,7 +24,7 @@ cmake -S . -B build -G Ninja \
 cmake --build build --target GUI.EXE
 ```
 
-Copy GUI.EXE, EXPLORER.EXE, NOTES.EXE and TASKMGR.EXE to `/bin` and `build/Chicago95.icn` to
+Copy GUI.EXE, EXPLORER.EXE, NOTES.EXE, PREFS.EXE and TASKMGR.EXE to `/bin` and `build/Chicago95.icn` to
 `/usr/share/Chicago95.icn` on the target. The combined image build and
 Setup handle both paths automatically.
 
@@ -66,7 +66,7 @@ creates these folders inside the signed-in user's profile.
 | `.start` | The user's Start menu items |
 
 A shortcut is a plain text file ending in `.lnk`. Its first line contains
-an absolute path or one of `@notes`, `@monitor`, `@terminal`, `@desktop`, `@documents`.
+an absolute path or one of `@preferences`, `@notes`, `@monitor`, `@terminal`, `@desktop`, `@documents`.
 The filename supplies the label. Shortcuts never evaluate shell commands.
 For example, after running the GUI once as root, use the shell to add two links.
 
@@ -140,6 +140,39 @@ the GUI for programs requiring a mapped framebuffer or raw key events.
   `Note2.txt` and so on. Unsaved changes block close and exit.
   Press F3 twice to discard edits and start a blank note.
 
+## Preferences
+
+Open **Start → Preferences**, press **Ctrl+,**, or run `prefs` in a GUI
+terminal. Only root can apply system-wide changes. Select a field and
+use the arrow keys, or use the mouse. Tab advances between fields.
+**Enter** applies changes. **Close** discards unapplied edits.
+
+- **Display** shows the active mode and lets you cycle through common
+  resolutions. Applying a new choice offers **Restart now** or
+  **Restart later**. Save any open work before restarting. Automatic
+  restores the firmware-specific default. Both loaders fall back to
+  their defaults when the requested mode is unavailable.
+- **Date and time** shows local time. Click a field, then use + or - to adjust it.
+  Reset time discards clock edits. The system stores manual corrections as
+  an offset from the motherboard clock and leaves that clock untouched.
+- **Time zone** selects a fixed UTC offset from UTC−12:00 through UTC+14:00
+  in 15-minute steps. Apply updates the taskbar and native local time.
+  Change the offset manually for daylight saving time.
+- **NTP server** accepts a hostname or IPv4 address. Click the field and
+  press Delete to clear it, or Backspace to remove the last character.
+  **Sync now** queries the displayed server immediately. **Apply** saves
+  the server for automatic sync when networking comes up. The default is
+  `pool.ntp.org`. The clock continues running if the server is unavailable.
+  Changing settings and syncing require root.
+- **Taskbar** selects the 12-hour or 24-hour clock. The clock format and
+  desktop background update immediately on Apply.
+
+The system writes `/etc/preferences.conf` on the boot EFS volume. It
+contains `resolution` (for example `1280x720`, or `0x0` for Automatic),
+`clock_offset` in seconds, `timezone_minutes` east of UTC, `ntp_server`,
+`hour12` (0 or 1) and `background` (0 through 4).
+Removing this file restores defaults at the next boot.
+
 ## Task Manager
 
 Right-click the taskbar or press Ctrl-Shift-Esc or F12. Switch tabs with
@@ -170,7 +203,7 @@ The [display server](src/server.c) owns physical input and foreground
 presentation. It starts EXPLORER.EXE in desktop mode and exchanges input batches and damaged
 rectangles through pipes. The desktop owns the profile, taskbar, menus,
 stacking order, clipping and eight window slots. It executes EXPLORER.EXE,
-NOTES.EXE and TASKMGR.EXE with separate address spaces. Task Manager is
+NOTES.EXE, PREFS.EXE and TASKMGR.EXE with separate address spaces. Task Manager is
 single-instance. Window terminals run their own shell sessions.
 
 From a GUI terminal, run `notes`, `explorer /bin` or `taskmgr`. The launcher
