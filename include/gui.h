@@ -85,6 +85,7 @@ void ExplorerCommand(enum FileCommand command);
 enum { TERMINAL=PROGRAM };
 int Launch(int kind,const char *path);
 int InClient(void);
+int TerminalShortcut(Window *,int,int,int);
 void TerminalPointer(Window *,int,int,unsigned);
 void Terminal(Window *w,enum Message msg,int a,int b);
 int StartTerminal(Window *w,char **args);

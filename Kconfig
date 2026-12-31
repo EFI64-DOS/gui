@@ -1,0 +1,19 @@
+menuconfig GUI
+    bool "GUI server, Explorer, Preferences, Notes and Task Manager"
+    default y if DESKTOP
+if GUI
+config APP_NOTES
+    bool "notes"
+    default y
+config APP_TASKMGR
+    bool "taskmgr"
+    default y
+config APP_PREFS
+    bool "prefs"
+    default y
+endif
+
+config GUI_CHICAGO95
+    bool "Chicago95 icon pack"
+    depends on GUI
+    default y

@@ -6,7 +6,7 @@
 
 typedef struct {
     unsigned resolution;
-    int color,hour12,zone;
+    int color,hour12,zone,ntpDisabled;
     char server[PREF_HOST_SIZE];
     int64_t offset;
 } Appearance;
@@ -23,6 +23,7 @@ static inline Appearance readAppearance(void) {
         a.resolution=prefResolution(buf,n);
         a.offset=prefNumber(buf,n,"clock_offset");
         a.zone=prefZone(buf,n);
+        a.ntpDisabled=prefNumber(buf,n,"ntp_disabled")==1;
         prefServer(a.server,buf,n);
         a.hour12=prefNumber(buf,n,"hour12")==1;
         int64_t color=prefNumber(buf,n,"background");

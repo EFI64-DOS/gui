@@ -138,7 +138,10 @@ void OpenItem(const char *path) {
         else Launch(FILES,path);
     }
     else if (extension(path,".exe")) RunProgram(path);
-    else if (extension(path,".txt") && S_ISREG(st.st_mode)) Launch(NOTES,path);
+    else if (S_ISREG(st.st_mode) && (extension(path,".txt") || extension(path,".c") ||
+             extension(path,".h") || extension(path,".cpp") || extension(path,".rs") ||
+             extension(path,".sh") || extension(path,".py") || extension(path,".cmake") ||
+             extension(path,".json") || extension(path,".md"))) Launch(NOTES,path);
     else {
         char info[100];
         const char *leaf=strrchr(path,'/');

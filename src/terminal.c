@@ -15,6 +15,8 @@ static int request(unsigned op,int pid,void *buffer) {
     return efi64dos_syscall(SYS_WINDOW_TTY,op,pid,(uintptr_t)buffer);
 }
 
+#include "vt.inc"
+
 int StartTerminal(Window *w,char **args) {
     int ready[2];
     if (pipe(ready)<0) return -1;
@@ -32,6 +34,8 @@ int StartTerminal(Window *w,char **args) {
     int ok=pid>0 && read(ready[0],&w->tty,sizeof w->tty)==sizeof w->tty && w->tty>0;
     close(ready[0]);
     if (!ok) return -1;
+    sessions[w->id]=createSession();
+    if (!sessions[w->id]) { request(WT_CLOSE,pid,NULL); return -1; }
     w->pid=pid;
     w->raster=0;
     memset(screens+w->id,0,sizeof *screens);
@@ -41,11 +45,13 @@ int StartTerminal(Window *w,char **args) {
 }
 
 void EndTerminal(Window *w) {
+    Session *s=sessions[w->id];
+    if (s) { vterm_free(s->vt); free(s); sessions[w->id]=NULL; }
     if (w->pid>0) request(WT_CLOSE,w->pid,NULL);
 }
 
 void PollTerminal(Window *w) {
-    OsTextScreen *t=screens+w->id;
+    Session *s=sessions[w->id];
     OsWindowFrame *frame=frames+w->id;
     OsWindowLaunch launch;
     if (w->pid && request(WT_RECEIVE,w->pid,&launch)==1) {
@@ -56,9 +62,28 @@ void PollTerminal(Window *w) {
     }
     if (w->pid && request(WT_FRAME,w->pid,frame)>0)
         TerminalFrame(w,frame);
-    if (frame->owner) return;
-    if (w->pid && request(WT_READ,w->pid,t)>0)
-        InvalidateRect(w->id,(Rect){4,28,w->bounds.w-8,w->bounds.h-32});
+    if (!s || !w->pid) return;
+    pumpKeys(w,s);
+    char bytes[WT_CHUNK];
+    int changed=0;
+    for (int i=0;i<8;i++) {
+        int n=request(WT_DRAIN,w->pid,bytes);
+        if (n<=0) break;
+        // EDOS console LF starts a new line, including for non-PTY programs.
+        int start=0;
+        for (int j=0;j<n;j++) if (bytes[j]=='\n') {
+            vterm_input_write(s->vt,bytes+start,j-start);
+            vterm_input_write(s->vt,"\r\n",2);
+            start=j+1;
+        }
+        if (start<n) vterm_input_write(s->vt,bytes+start,n-start);
+        changed=1;
+        if (n<WT_CHUNK) break;
+    }
+    if (changed) {
+        vterm_screen_flush_damage(s->screen);
+        if (!frame->owner) redraw(w);
+    }
 }
 
 // Treat all words as untrusted. Limit geometry before adding screen offsets
@@ -82,6 +107,18 @@ static void drawPixels(Window *w,const OsWindowFrame *f) {
 }
 
 void TerminalPointer(Window *w,int x,int y,unsigned buttons) {
+    if (!w->owner) {
+        Session *s=sessions[w->id];
+        if (!s) return;
+        int pos=clamp(y/16+s->y0,0,WT_ROWS-1)*WT_COLS+clamp(x/8+s->x0,0,WT_COLS-1);
+        if (buttons&1) {
+            if (!s->drag) s->anchor=pos;
+            s->end=pos;
+            redraw(w);
+        }
+        s->drag=buttons&1;
+        return;
+    }
     OsWindowEvent e={OS_POINTER,clamp(x,0,4095)|(clamp(y,0,4095)<<16),buttons};
     request(WT_SEND,w->pid,&e);
 }
@@ -130,17 +167,19 @@ void Terminal(Window *w,enum Message msg,int a,int b) {
         return;
     }
     if (msg==WM_KEY && b) {
+        // Modifier presses precede the desktop's copy and paste shortcuts.
+        // Do not drop the selection or jump to the live line on those events.
+        if (a==KBD_LCTRL || a==KBD_RCTRL || a==KBD_LSHIFT || a==KBD_RSHIFT) return;
         if (!w->pid) { CloseWindow(w->id); return; }
-        char key[8]={0};
-        static const char *const nav[]={"A","B","D","C","H","F","5~","6~","2~","3~"};
-        if (a>0 && a<128) key[0]=a;
-        else if (a>=KBD_UP && a<=KBD_DELETE) snprintf(key,sizeof key,"\033[%s",nav[a-KBD_UP]);
-        else if (a>=KBD_F1 && a<=KBD_F4) snprintf(key,sizeof key,"\033O%c",'P'+a-KBD_F1);
-        else if (a>=KBD_F5 && a<=KBD_F12) {
-            static const int code[]={15,17,18,19,20,21,23,24};
-            snprintf(key,sizeof key,"\033[%d~",code[a-KBD_F5]);
-        }
-        if (*key) request(WT_INPUT,w->pid,key);
+        Session *s=sessions[w->id];
+        if (!s) return;
+        if (s->back || s->anchor>=0) { s->anchor=-1; s->back=0; redraw(w); }
+        static const VTermKey nav[]={VTERM_KEY_UP,VTERM_KEY_DOWN,VTERM_KEY_LEFT,VTERM_KEY_RIGHT,
+            VTERM_KEY_HOME,VTERM_KEY_END,VTERM_KEY_PAGEUP,VTERM_KEY_PAGEDOWN,VTERM_KEY_INS,VTERM_KEY_DEL};
+        if (a>0 && a<128) vterm_keyboard_unichar(s->vt,a,0);
+        else if (a>=KBD_UP && a<=KBD_DELETE) vterm_keyboard_key(s->vt,nav[a-KBD_UP],0);
+        else if (a>=KBD_F1 && a<=KBD_F12) vterm_keyboard_key(s->vt,VTERM_KEY_FUNCTION(a-KBD_F1+1),0);
+        pumpKeys(w,s);
         return;
     }
     if (msg!=WM_PAINT) return;
@@ -148,6 +187,7 @@ void Terminal(Window *w,enum Message msg,int a,int b) {
     GuiFillRect(w,(Rect){4,28,w->bounds.w-8,w->bounds.h-32},BLACK);
     int x0=clamp((int)t->x+1-(w->bounds.w-8)/8,0,WT_COLS-1);
     int y0=clamp((int)t->y+1-(w->bounds.h-32)/16,0,WT_ROWS-1);
+    if (sessions[w->id]) { sessions[w->id]->x0=x0; sessions[w->id]->y0=y0; }
     for (int y=y0;y<WT_ROWS;y++) {
         OsCell *line=t->cells+y*WT_COLS;
         for (int i=x0;i<WT_COLS;) {

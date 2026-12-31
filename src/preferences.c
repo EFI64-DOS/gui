@@ -85,8 +85,8 @@ static void change(int delta) {
 
 static int saveFile(void) {
     char text[PREF_LIMIT],tmp[80];
-    int len=snprintf(text,sizeof text,"resolution=%ux%u\nclock_offset=%lld\nhour12=%d\nbackground=%d\ntimezone_minutes=%d\nntp_server=%s\n",
-        draft.resolution&65535,draft.resolution>>16,(long long)draft.offset,draft.hour12,draft.color,draft.zone,draft.server);
+    int len=snprintf(text,sizeof text,"resolution=%ux%u\nclock_offset=%lld\nhour12=%d\nbackground=%d\ntimezone_minutes=%d\nntp_server=%s\nntp_disabled=%d\n",
+        draft.resolution&65535,draft.resolution>>16,(long long)draft.offset,draft.hour12,draft.color,draft.zone,draft.server,readAppearance().ntpDisabled);
     if (len<=0 || len>=sizeof text) return 0;
     if (mkdir("/etc",0755) && errno!=EEXIST) return 0;
     snprintf(tmp,sizeof tmp,"/etc/.prefs-%d",(int)getpid());

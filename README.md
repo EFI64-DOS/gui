@@ -108,6 +108,14 @@ and `ps` in another. Alt-Tab changes focus. Tab and Esc go to the focused
 terminal. Ctrl-C interrupts the foreground command and Ctrl-Z suspends it.
 Ctrl-N, Ctrl-T, F4, F10 and F12 remain desktop shortcuts.
 
+Explorer uses [libvterm](https://github.com/neovim/libvterm) (MIT) from
+the sibling `libvterm/upstream` checkout. Shift-Page Up and Shift-Page Down
+navigate 256 lines per session. Drag across visible text and use Ctrl-Shift-C
+to copy, then Ctrl-Shift-V or Shift-Insert to paste in another terminal.
+This clipboard is local to the desktop's terminal sessions and supports
+printable ASCII. Each session has a 32 KiB output queue. A burst beyond
+that capacity can drop output before the desktop drains it.
+
 Each terminal displays 80 columns by 25 rows. A smaller window follows
 the cursor. The desktop renders character cells through the same clipping
 code as other windows. Minimizing leaves the program running. After a
@@ -133,12 +141,14 @@ the GUI for programs requiring a mapped framebuffer or raw key events.
   removes a file or empty folder. Copy and Cut work on regular files.
   Paste into another folder to copy or move without overwriting. Cut works
   within a filesystem. To move across filesystems, copy and then delete.
-- Opening an executable creates a terminal for that program. Plain `.txt` documents under 2 KiB
-  open in Notes. Other files show size and permissions.
-- **Notes** supports cursor movement, Home, End, Delete and Backspace.
-  Press Ctrl-S or F2 to save a new copy as `Documents/Note1.txt`,
-  `Note2.txt` and so on. Unsaved changes block close and exit.
-  Press F3 twice to discard edits and start a blank note.
+- Opening an executable creates a terminal for that program. Text and common
+  source files open in Notes. Other files show size and permissions.
+- **Notes** uses dynamically sized document buffers, line numbers and simple
+  token highlighting. Click a tab or use F6 to cycle through up to eight files.
+  F3 creates a document, F5 opens a path, F2 saves, F7 saves under a new
+  name, F9 finds text with wraparound and F8 closes a tab. Repeat F8 to
+  discard unsaved edits. Saves use a temporary file in the same directory.
+  The editor uses byte columns and the desktop's fixed glyph set.
 
 ## Preferences
 

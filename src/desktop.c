@@ -392,8 +392,8 @@ static int create(int kind,const char *path,char **args) {
     *w=(Window){.id=id,.kind=kind,.handle=kind==TERMINAL ? Terminal : remote};
     const char *label=kind==PREFERENCES?"Preferences":kind==NOTES?"Notes":kind==FILES?"Explorer":kind==MONITOR?"Task Manager":"Terminal";
     snprintf(w->title,sizeof w->title,"%s",label);
-    int width=kind==PREFERENCES ? 480 : kind==NOTES ? 412 : kind==FILES ? 608 : kind==TERMINAL ? 648 : 704;
-    int height=kind==PREFERENCES ? 460 : kind==NOTES ? 234 : kind==FILES ? 390 : kind==TERMINAL ? 432 : 476;
+    int width=kind==PREFERENCES ? 480 : kind==NOTES ? 640 : kind==FILES ? 608 : kind==TERMINAL ? 648 : 704;
+    int height=kind==PREFERENCES ? 460 : kind==NOTES ? 440 : kind==FILES ? 390 : kind==TERMINAL ? 432 : 476;
     width=min(width,screen.w); height=min(height,screen.h-BAR);
     int sx=screen.w-width,sy=screen.h-BAR-height;
     int x=kind==MONITOR ? sx/2 : min(screen.w/8,sx);
@@ -801,7 +801,7 @@ static int mouse(OsMouse m,int available) {
         move(capture,r);
     }
     Window *target=focus();
-    if (!capture && !opened && target && target->raster && target->owner) {
+    if (!capture && !opened && target && ((target->raster && target->owner) || (target->kind==TERMINAL && !target->owner))) {
         Rect b=target->bounds;
         int x=mx-b.x-4,y=my-b.y-28;
         if ((x>=0 && y>=0 && x<b.w-8 && y<b.h-32) || (buttons & ~m.buttons))
@@ -831,6 +831,23 @@ static void key(KbdEvent e) {
     if (!opened && focus() && focus()->raster && focus()->owner) {
         Terminal(focus(),WM_KEY,e.key,e.pressed);
         return;
+    }
+    if (e.pressed && !opened && focus() && focus()->kind==TERMINAL && !focus()->owner &&
+        TerminalShortcut(focus(),e.key,ctrl,shift)) return;
+    if (e.pressed && !opened && focus() && focus()->kind==NOTES) {
+        int key=e.key;
+        if (ctrl) {
+            if (key=='s') key=shift?KBD_F7:KBD_F2;
+            else if (key=='n') key=KBD_F3;
+            else if (key=='o') key=KBD_F5;
+            else if (key=='f') key=KBD_F9;
+            else if (key=='w') key=KBD_F8;
+            else if (key==KBD_TAB) key=KBD_F6;
+        }
+        if (key!=e.key || key==KBD_TAB || key==KBD_ESCAPE) {
+            remote(focus(),WM_KEY,key,1);
+            return;
+        }
     }
     if (e.pressed && !opened && ctrl && e.key==',') { Launch(PREFERENCES,NULL); return; }
     if (e.pressed && !opened && ctrl && (e.key=='t' || e.key=='n')) {

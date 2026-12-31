@@ -2,6 +2,7 @@
 """Build a fixed-layout palette and two native resolutions per Chicago95 icon."""
 import hashlib
 import io
+import os
 from pathlib import Path
 import struct
 import sys
@@ -19,6 +20,8 @@ def load(name, digest):
     if path.exists():
         data = path.read_bytes()
     else:
+        if os.getenv("EDOS_OFFLINE") == "ON":
+            sys.exit(f"Missing offline icon {path}")
         with urlopen(BASE + name, timeout=30) as response:
             data = response.read()
     if hashlib.sha256(data).hexdigest() != digest:
