@@ -16,4 +16,4 @@ endif
 config GUI_CHICAGO95
     bool "Chicago95 icon pack"
     depends on GUI
-    default y
+    default n

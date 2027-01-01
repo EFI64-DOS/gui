@@ -32,7 +32,7 @@ gui_program(PREFS src/client.c src/preferences.c ${drawing})
 target_compile_definitions(PREFS.EXE PRIVATE PREF_CLIENT CLIENT_KIND=PREFERENCES CLIENT_PROC=Preferences)
 add_dependencies(GUI.EXE EXPLORER.EXE NOTES.EXE TASKMGR.EXE PREFS.EXE)
 
-option(GUI_CHICAGO95 "Build the separate Chicago95 desktop icon pack" ON)
+option(GUI_CHICAGO95 "Build the separate Chicago95 desktop icon pack" OFF)
 if(GUI_CHICAGO95)
     if(CONFIG_OFFLINE)
         file(STRINGS tools/icons.sha256 icons)

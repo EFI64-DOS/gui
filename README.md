@@ -30,13 +30,14 @@ Setup handle both paths automatically.
 
 ## Chicago95 icons
 
-The default build uses Python 3 with Pillow (`python3 -m pip install Pillow`
+The optional Chicago95 build uses Python 3 with Pillow (`python3 -m pip install Pillow`
 in a virtual environment). It fetches 16×16 and 32×32 icons from
 [Chicago95](https://github.com/grassmunk/Chicago95/tree/5da19b8b1e2a886ebf6628403023d5fac3acc3ee/Icons/Chicago95),
 checks [the SHA-256 manifest](tools/icons.sha256), and caches the PNGs in
 `upstream/`. The GUI loads a single shared palette and transparent indexed
 pixels. No downloaded image is committed to this repository.
-Configure with `-DGUI_CHICAGO95=OFF` to build without Python downloads.
+The clean-checkout default is built-in icons. Enable the separate pack with
+`-DGUI_CHICAGO95=ON` or `CONFIG_GUI_CHICAGO95=y` after obtaining its artwork.
 If the pack is absent the GUI uses its built-in icons. The Start button
 and `.start` folder always use the built-in blue X, rendered at 16×16 or
 scaled to 32×32 by nearest-neighbor sampling.
@@ -253,7 +254,8 @@ Explorer and graphical Setup share five 32×32 outlined pointers from
 marks clickable controls. The open and closed hands indicate draggable
 surfaces and active drags. A diagonal arrow marks a window resize grip.
 
-The build runs [tools/cursors.py](tools/cursors.py) with Python 3 and Pillow.
+The build runs [tools/cursors.py](tools/cursors.py) with Python 3's standard
+library; its generated header matches the earlier Pillow output byte for byte.
 It reads the selected PNGs under `cursor-pack/PNG/Outline/Default` and embeds
 their grayscale pixels and click hotspots. The desktop and installer need
 no external cursor files at runtime.
